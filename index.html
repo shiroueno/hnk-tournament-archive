@@ -46,6 +46,22 @@
   .suggest div{padding:8px 12px; cursor:pointer; font-size:14px; display:flex; justify-content:space-between; gap:8px;}
   .suggest div:hover{background:#31363f;}
   .suggest .n{color:var(--muted); font-size:12px; white-space:nowrap;}
+  .picker-overlay{position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:200; display:none; align-items:flex-start; justify-content:center; padding:24px 12px;}
+  .picker-overlay.open{display:flex;}
+  .picker{background:var(--card); border:1px solid var(--line); border-radius:12px; max-width:860px; width:100%; max-height:85vh; display:flex; flex-direction:column; box-shadow:0 12px 40px rgba(0,0,0,.6);}
+  .picker-head{display:flex; justify-content:space-between; align-items:center; padding:12px 16px; border-bottom:1px solid var(--line);}
+  .picker-title{font-weight:bold; font-size:15px;}
+  .picker-head button{background:var(--card2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:4px 12px; cursor:pointer;}
+  .picker-body{overflow-y:auto; padding:4px 16px 16px;}
+  .pick-group{margin-top:14px;}
+  .pick-char{font-weight:bold; font-size:14px; display:flex; align-items:center; gap:6px; margin-bottom:6px;}
+  .pick-char .dot{width:10px; height:10px; border-radius:50%; display:inline-block; flex:none;}
+  .pick-char .n{color:var(--muted); font-size:12px; font-weight:normal;}
+  .pick-list{display:flex; flex-wrap:wrap; gap:6px;}
+  .pick{background:var(--card2); color:var(--text); border:1px solid var(--line); border-radius:16px; padding:3px 10px; font-size:13px; cursor:pointer; display:inline-flex; gap:6px; align-items:baseline;}
+  .pick:hover{border-color:var(--accent);}
+  .pick.on{border-color:var(--accent); background:#2c2a1e;}
+  .pick .n{color:var(--muted); font-size:11px; white-space:nowrap;}
   .player-banner{max-width:980px; margin:10px auto 0; padding:0 16px; display:none;}
   .player-banner .in{background:#2c2a1e; border:1px solid var(--accent); color:var(--text); border-radius:8px; padding:8px 12px; font-size:14px; display:flex; justify-content:space-between; align-items:center; gap:8px;}
   .player-banner button{background:none; border:1px solid var(--line); color:var(--text); border-radius:6px; padding:2px 10px; cursor:pointer;}
@@ -111,6 +127,7 @@
     <input type="text" id="playerInput" placeholder="プレイヤー名で検索（参加大会を表示）" autocomplete="off">
     <div class="suggest" id="suggest"></div>
   </div>
+  <button type="button" id="pickerBtn">リストから選ぶ</button>
   <select id="seriesSel"><option value="">シリーズ：全て</option></select>
   <select id="yearSel"><option value="">年：全て</option></select>
   <input type="text" id="qInput" placeholder="大会名・開催地・形式で検索">
@@ -132,6 +149,13 @@
       <button type="button" id="resOn" aria-pressed="false">ON</button>
     </span>
     <button id="barToggle" class="bar-toggle" aria-expanded="true">▲ 最小化</button>
+  </div>
+</div>
+
+<div class="picker-overlay" id="pickerOverlay">
+  <div class="picker" role="dialog" aria-label="プレイヤーをキャラ別リストから選ぶ">
+    <div class="picker-head"><span class="picker-title">プレイヤーを選ぶ（キャラ別）</span><button type="button" id="pickerClose">閉じる</button></div>
+    <div class="picker-body" id="pickerBody"></div>
   </div>
 </div>
 
@@ -202,6 +226,8 @@ function fetchCSV(name){
 }
 
 var events = [], videosBy = {}, bracketsBy = {}, playersBy = {}, playerTids = {}, playerCount = {};
+var charPlayers = {};
+var CHAR_ORDER = ["ケンシロウ","ラオウ","トキ","ジャギ","シン","レイ","サウザー","ユダ","ハート様","マミヤ"];
 var state = { player:"", series:"", year:"", q:"", sort:"desc" };
 var showResults = false;
 var expanded = {};
@@ -230,6 +256,15 @@ function init(){
       if (!playerTids[nm]){ playerTids[nm] = {}; playerCount[nm] = 0; }
       if (!playerTids[nm][res[3][i]["大会ID"]]){ playerTids[nm][res[3][i]["大会ID"]] = true; playerCount[nm]++; }
     }
+    var ch;
+    for (i = 0; i < res[3].length; i++){
+      nm = res[3][i]["プレイヤー名"];
+      if (!nm) continue;
+      ch = res[3][i]["使用キャラ"] || "不明";
+      if (!charPlayers[ch]) charPlayers[ch] = {};
+      charPlayers[ch][nm] = true;
+    }
+    buildPicker();
     buildSelects();
     document.getElementById("loading").style.display = "none";
     render();
@@ -468,6 +503,45 @@ suggest.addEventListener("click", function(ev){
   playerInput.value = state.player;
   suggest.style.display = "none";
   expanded = {};
+  render();
+});
+
+function buildPicker(){
+  var chars = CHAR_ORDER.filter(function(c){ return charPlayers[c]; });
+  Object.keys(charPlayers).forEach(function(c){ if (chars.indexOf(c) < 0 && c !== "不明") chars.push(c); });
+  if (charPlayers["不明"]) chars.push("不明");
+  var h = "";
+  chars.forEach(function(c){
+    var names = Object.keys(charPlayers[c]);
+    names.sort(function(a, b){ return (playerCount[b] - playerCount[a]) || (a < b ? -1 : 1); });
+    h += '<div class="pick-group"><div class="pick-char">' + (CHAR_COLORS[c] ? '<span class="dot" style="background:' + CHAR_COLORS[c] + '"></span>' : "") + esc(c) + '<span class="n">' + names.length + '名</span></div><div class="pick-list">';
+    h += names.map(function(n){
+      return '<button type="button" class="pick" data-name="' + esc(n) + '">' + esc(n) + '<span class="n">' + playerCount[n] + "大会</span></button>";
+    }).join("");
+    h += "</div></div>";
+  });
+  document.getElementById("pickerBody").innerHTML = h || '<p style="color:var(--muted)">読み込み中です。</p>';
+}
+
+var pickerOverlay = document.getElementById("pickerOverlay");
+function openPicker(){
+  var btns = pickerOverlay.querySelectorAll(".pick");
+  for (var i = 0; i < btns.length; i++) btns[i].classList.toggle("on", btns[i].getAttribute("data-name") === state.player);
+  pickerOverlay.classList.add("open");
+}
+function closePicker(){ pickerOverlay.classList.remove("open"); }
+document.getElementById("pickerBtn").addEventListener("click", openPicker);
+document.getElementById("pickerClose").addEventListener("click", closePicker);
+pickerOverlay.addEventListener("click", function(ev){ if (ev.target === pickerOverlay) closePicker(); });
+document.addEventListener("keydown", function(ev){ if (ev.key === "Escape") closePicker(); });
+document.getElementById("pickerBody").addEventListener("click", function(ev){
+  var d = ev.target.closest("[data-name]");
+  if (!d) return;
+  state.player = d.getAttribute("data-name");
+  playerInput.value = state.player;
+  suggest.style.display = "none";
+  expanded = {};
+  closePicker();
   render();
 });
 document.addEventListener("click", function(ev){
