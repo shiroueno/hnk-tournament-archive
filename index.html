@@ -260,7 +260,7 @@ function init(){
     for (i = 0; i < res[3].length; i++){
       nm = res[3][i]["プレイヤー名"];
       if (!nm) continue;
-      ch = res[3][i]["使用キャラ"] || "不明";
+      ch = res[3][i]["使用キャラ"] || "キャラ不明";
       if (!charPlayers[ch]) charPlayers[ch] = {};
       charPlayers[ch][nm] = true;
     }
@@ -508,8 +508,8 @@ suggest.addEventListener("click", function(ev){
 
 function buildPicker(){
   var chars = CHAR_ORDER.filter(function(c){ return charPlayers[c]; });
-  Object.keys(charPlayers).forEach(function(c){ if (chars.indexOf(c) < 0 && c !== "不明") chars.push(c); });
-  if (charPlayers["不明"]) chars.push("不明");
+  Object.keys(charPlayers).forEach(function(c){ if (chars.indexOf(c) < 0 && c !== "キャラ不明") chars.push(c); });
+  if (charPlayers["キャラ不明"]) chars.push("キャラ不明");
   var h = "";
   chars.forEach(function(c){
     var names = Object.keys(charPlayers[c]);
