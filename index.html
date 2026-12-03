@@ -62,6 +62,10 @@
   .pick:hover{border-color:var(--accent);}
   .pick.on{border-color:var(--accent); background:#2c2a1e;}
   .pick .n{color:var(--muted); font-size:11px; white-space:nowrap;}
+  .pick-char{cursor:pointer; user-select:none;}
+  .pick-char .tgl{display:inline-block; margin-left:auto; color:var(--muted); font-size:11px; transition:transform .15s;}
+  .pick-group.closed .pick-list{display:none;}
+  .pick-group.closed .tgl{transform:rotate(-90deg);}
   .player-banner{max-width:980px; margin:10px auto 0; padding:0 16px; display:none;}
   .player-banner .in{background:#2c2a1e; border:1px solid var(--accent); color:var(--text); border-radius:8px; padding:8px 12px; font-size:14px; display:flex; justify-content:space-between; align-items:center; gap:8px;}
   .player-banner button{background:none; border:1px solid var(--line); color:var(--text); border-radius:6px; padding:2px 10px; cursor:pointer;}
@@ -256,14 +260,22 @@ function init(){
       if (!playerTids[nm]){ playerTids[nm] = {}; playerCount[nm] = 0; }
       if (!playerTids[nm][res[3][i]["大会ID"]]){ playerTids[nm][res[3][i]["大会ID"]] = true; playerCount[nm]++; }
     }
-    var ch;
+    var ch, hasChar = {};
     for (i = 0; i < res[3].length; i++){
       nm = res[3][i]["プレイヤー名"];
       if (!nm) continue;
-      ch = res[3][i]["使用キャラ"] || "キャラ不明";
+      ch = res[3][i]["使用キャラ"];
+      if (!ch) continue;
       if (!charPlayers[ch]) charPlayers[ch] = {};
       charPlayers[ch][nm] = true;
+      hasChar[nm] = true;
     }
+    Object.keys(playerTids).forEach(function(nm){
+      if (!hasChar[nm]){
+        if (!charPlayers["キャラ不明"]) charPlayers["キャラ不明"] = {};
+        charPlayers["キャラ不明"][nm] = true;
+      }
+    });
     buildPicker();
     buildSelects();
     document.getElementById("loading").style.display = "none";
@@ -514,7 +526,7 @@ function buildPicker(){
   chars.forEach(function(c){
     var names = Object.keys(charPlayers[c]);
     names.sort(function(a, b){ return (playerCount[b] - playerCount[a]) || (a < b ? -1 : 1); });
-    h += '<div class="pick-group"><div class="pick-char">' + (CHAR_COLORS[c] ? '<span class="dot" style="background:' + CHAR_COLORS[c] + '"></span>' : "") + esc(c) + '<span class="n">' + names.length + '名</span></div><div class="pick-list">';
+    h += '<div class="pick-group"><div class="pick-char" title="クリックで開閉">' + (CHAR_COLORS[c] ? '<span class="dot" style="background:' + CHAR_COLORS[c] + '"></span>' : "") + esc(c) + '<span class="n">' + names.length + '名</span><span class="tgl">▼</span></div><div class="pick-list">';
     h += names.map(function(n){
       return '<button type="button" class="pick" data-name="' + esc(n) + '">' + esc(n) + '<span class="n">' + playerCount[n] + "大会</span></button>";
     }).join("");
@@ -535,6 +547,8 @@ document.getElementById("pickerClose").addEventListener("click", closePicker);
 pickerOverlay.addEventListener("click", function(ev){ if (ev.target === pickerOverlay) closePicker(); });
 document.addEventListener("keydown", function(ev){ if (ev.key === "Escape") closePicker(); });
 document.getElementById("pickerBody").addEventListener("click", function(ev){
+  var head = ev.target.closest(".pick-char");
+  if (head){ head.parentElement.classList.toggle("closed"); return; }
   var d = ev.target.closest("[data-name]");
   if (!d) return;
   state.player = d.getAttribute("data-name");
