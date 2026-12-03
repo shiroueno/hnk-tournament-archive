@@ -526,7 +526,7 @@ function buildPicker(){
   chars.forEach(function(c){
     var names = Object.keys(charPlayers[c]);
     names.sort(function(a, b){ return (playerCount[b] - playerCount[a]) || (a < b ? -1 : 1); });
-    h += '<div class="pick-group"><div class="pick-char" title="クリックで開閉">' + (CHAR_COLORS[c] ? '<span class="dot" style="background:' + CHAR_COLORS[c] + '"></span>' : "") + esc(c) + '<span class="n">' + names.length + '名</span><span class="tgl">▼</span></div><div class="pick-list">';
+    h += '<div class="pick-group closed"><div class="pick-char" title="クリックで開閉">' + (CHAR_COLORS[c] ? '<span class="dot" style="background:' + CHAR_COLORS[c] + '"></span>' : "") + esc(c) + '<span class="n">' + names.length + '名</span><span class="tgl">▼</span></div><div class="pick-list">';
     h += names.map(function(n){
       return '<button type="button" class="pick" data-name="' + esc(n) + '">' + esc(n) + '<span class="n">' + playerCount[n] + "大会</span></button>";
     }).join("");
