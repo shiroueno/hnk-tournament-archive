@@ -260,21 +260,31 @@ function init(){
       if (!playerTids[nm]){ playerTids[nm] = {}; playerCount[nm] = 0; }
       if (!playerTids[nm][res[3][i]["大会ID"]]){ playerTids[nm][res[3][i]["大会ID"]] = true; playerCount[nm]++; }
     }
-    var ch, hasChar = {};
+    var ch, charTids = {};
     for (i = 0; i < res[3].length; i++){
       nm = res[3][i]["プレイヤー名"];
       if (!nm) continue;
       ch = res[3][i]["使用キャラ"];
       if (!ch) continue;
-      if (!charPlayers[ch]) charPlayers[ch] = {};
-      charPlayers[ch][nm] = true;
-      hasChar[nm] = true;
+      if (!charTids[nm]) charTids[nm] = {};
+      if (!charTids[nm][ch]) charTids[nm][ch] = {};
+      charTids[nm][ch][res[3][i]["大会ID"]] = true;
     }
     Object.keys(playerTids).forEach(function(nm){
-      if (!hasChar[nm]){
+      var byChar = charTids[nm];
+      if (!byChar){
         if (!charPlayers["キャラ不明"]) charPlayers["キャラ不明"] = {};
         charPlayers["キャラ不明"][nm] = true;
+        return;
       }
+      var max = 0;
+      Object.keys(byChar).forEach(function(c){ var n = Object.keys(byChar[c]).length; if (n > max) max = n; });
+      Object.keys(byChar).forEach(function(c){
+        if (Object.keys(byChar[c]).length === max){
+          if (!charPlayers[c]) charPlayers[c] = {};
+          charPlayers[c][nm] = true;
+        }
+      });
     });
     buildPicker();
     buildSelects();
